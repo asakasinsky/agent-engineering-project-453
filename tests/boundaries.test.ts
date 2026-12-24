@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { after, before, test } from "node:test";
 import { Github } from "../src/github.ts";
 import { cleanEnv, run } from "../src/proc.ts";
+import { commitTitle } from "../src/texts.ts";
 import { agentRoot } from "../src/workspace.ts";
 
 const home = mkdtempSync(`${tmpdir()}/incident-home-`);
@@ -126,4 +127,18 @@ test("HTTP-адаптер отвечает на /health и /check и огран�
   } finally {
     server.kill("SIGTERM");
   }
+});
+
+test("заголовок коммита начинается со строчной буквы и не длиннее 100 символов", () => {
+  assert.equal(
+    commitTitle("/api/search", "GET /api/search падал с 500."),
+    "fix(search): get /api/search падал с 500",
+  );
+  assert.equal(
+    commitTitle("/api/search", "Передавать параметр q"),
+    "fix(search): передавать параметр q",
+  );
+  const long = commitTitle("/api/cart", `исправить ${"слово ".repeat(30)}`);
+  assert.ok(long.length <= 100);
+  assert.ok(long.endsWith("слово"));
 });

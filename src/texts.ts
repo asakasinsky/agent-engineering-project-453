@@ -48,7 +48,7 @@ ${JSON.stringify(report)}
 3. Вызови run_checks. Новый тест должен исполниться и упасть на проверке поведения. Ошибка импорта воспроизведением не считается.
 4. Исправь код приложения в src/ или public/ наименьшим изменением.
 5. Вызови run_checks и verify_app. При неудаче прочитай вывод и доработай изменение.
-6. Верни итоговый отчёт одним JSON-объектом с incidentKey=${key}. В facts опиши изменение и его подтверждение со ссылками на свидетельства, в hypotheses назови остаточные риски и способ их проверки, в action назови, что проверить на ревью.
+6. Верни итоговый отчёт одним JSON-объектом с incidentKey=${key}. В title назови изменение одной фразой до 70 символов, она начинается с глагола в неопределённой форме со строчной буквы. В facts опиши изменение и его подтверждение со ссылками на свидетельства, в hypotheses назови остаточные риски и способ их проверки, в action назови, что проверить на ревью.
 
 Файл src/telemetry.ts, конфигурация CI и существующие тесты защищены от записи.`;
 }
@@ -134,8 +134,14 @@ export function commitTitle(route: string, title: string): string {
     .trim()
     .replace(/\s+/g, " ")
     .replace(/[.!]+$/, "");
-  const lowered = subject.charAt(0).toLowerCase() + subject.slice(1);
-  return `fix(${scope}): ${lowered}`.slice(0, 100).trim();
+  // commitlint приложения отклоняет тему с заглавной буквы, поэтому аббревиатура понижается целиком.
+  const [first = "", ...rest] = subject.split(" ");
+  const start = /^\p{Lu}{2,}$/u.test(first)
+    ? first.toLowerCase()
+    : first.charAt(0).toLowerCase() + first.slice(1);
+  const header = `fix(${scope}): ${[start, ...rest].join(" ")}`;
+  if (header.length <= 100) return header;
+  return header.slice(0, 101).replace(/\s+\S*$/, "");
 }
 
 export function pullBody(input: {
