@@ -59,20 +59,13 @@ function timeLeft(context: { deadline?: number }, limit: number): number {
 export async function prepareApp(workspace: Workspace, signal?: AbortSignal) {
   if (workspace.depsReady) return;
   const store = resolve(process.env.APP_PNPM_STORE ?? join(agentRoot, "var", "pnpm-store"));
-  const args = [
-    "install",
-    "--frozen-lockfile",
-    "--ignore-scripts",
-    "--prefer-offline",
-    "--store-dir",
-    store,
-  ];
-  const result = await run("pnpm", args, {
-    cwd: workspace.dir,
-    env: workspace.env,
-    signal,
-    timeoutMs: 300_000,
-  });
+  const args = ["install", "--frozen-lockfile", "--ignore-scripts", "--store-dir", store];
+  const options = { cwd: workspace.dir, env: workspace.env, signal, timeoutMs: 300_000 };
+  // Сверка lock-файла с реестром требует сети. Пакеты из хранилища её уже прошли и ставятся
+  // без сети, нехватка пакета ведёт к обычной установке со сверкой.
+  let result = await run("pnpm", [...args, "--offline", "--trust-lockfile"], options);
+  if (result.code !== 0 && !signal?.aborted)
+    result = await run("pnpm", [...args, "--prefer-offline"], options);
   if (result.code !== 0)
     throw new CheckError("APPLICATION_SETUP_FAILED", clip(result.output, 2000));
   workspace.depsReady = true;
